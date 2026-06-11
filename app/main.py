@@ -51,7 +51,7 @@ def main():
 
     # TODO: Uncomment the following line to pass the first stage
     tool_call = chat.choices[0].message.tool_calls
-    if len(tool_call) != 0:
+    if tool_call:
         name = tool_call[0].function.name
         arguments = json.loads(tool_call[0].function.arguments)
 
