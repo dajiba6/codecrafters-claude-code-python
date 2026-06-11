@@ -55,9 +55,9 @@ def main():
         name = tool_call[0].function.name
         arguments = json.loads(tool_call[0].function.arguments)
 
-    if name == "Read":
-        with open(arguments["file_path"]) as f:
-            print(f.read())
+        if name == "Read":
+            with open(arguments["file_path"]) as f:
+                print(f.read())
 
 
 if __name__ == "__main__":
