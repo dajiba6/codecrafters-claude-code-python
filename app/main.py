@@ -44,12 +44,13 @@ def main():
 
     def bash_tool(args: dict):
         print("[tool] bash.", file=sys.stderr)
-        subprocess.run(
+        result = subprocess.run(
             args["command"],
             shell=True,
             capture_output=True,
             text=True,
         )
+        return result.stdout
 
     TOOLS = {
         "Read": {
