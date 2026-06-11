@@ -92,8 +92,6 @@ def main():
             return "Error: unknow tool!"
         return fn["execute"](json.loads(args))
 
-    history = [{"role": "user", "content": content}]
-
     while True:
         chat = call_llm(history)
         message = chat.choices[0].message
