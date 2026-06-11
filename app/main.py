@@ -18,48 +18,86 @@ def main():
         raise RuntimeError("OPENROUTER_API_KEY is not set")
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
+    history = [{"role": "user", "content": args.p}]
 
-    chat = client.chat.completions.create(
-        model="anthropic/claude-haiku-4.5",
-        messages=[{"role": "user", "content": args.p}],
-        tools=[
-            {
-                "type": "function",
-                "function": {
-                    "name": "Read",
-                    "description": "Read and return the contents of a file",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "file_path": {
-                                "type": "string",
-                                "description": "The path to the file to read",
-                            }
+    def call_llm(history: list):
+        return client.chat.completions.create(
+            model="anthropic/claude-haiku-4.5",
+            messages=history,
+            tools=[
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Read",
+                        "description": "Read and return the contents of a file",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "file_path": {
+                                    "type": "string",
+                                    "description": "The path to the file to read",
+                                }
+                            },
+                            "required": ["file_path"],
                         },
-                        "required": ["file_path"],
                     },
-                },
-            }
-        ],
-    )
+                }
+            ],
+        )
 
-    if not chat.choices or len(chat.choices) == 0:
-        raise RuntimeError("no choices in response")
+    def read_tool(args: dict):
+        with open(args["file_path"]) as f:
+            return f.read()
 
-    # You can use print statements as follows for debugging, they'll be visible when running tests.
-    print("Logs from your program will appear here!", file=sys.stderr)
+    TOOLS = {
+        "Read": read_tool,
+    }
 
-    # TODO: Uncomment the following line to pass the first stage
-    tool_call = chat.choices[0].message.tool_calls
-    if tool_call:
-        name = tool_call[0].function.name
-        arguments = json.loads(tool_call[0].function.arguments)
+    def execute_tool(tool, args):
+        fn = TOOLS.get(tool)
+        if fn is None:
+            return "Error: unknow tool!"
+        return fn(json.loads(args))
 
-        if name == "Read":
-            with open(arguments["file_path"]) as f:
-                print(f.read())
-    else:
-        print(chat.choices[0].message.content)
+    while True:
+        chat = call_llm(history)
+        message = chat.choices[0].message
+
+        if not chat.choices or len(chat.choices) == 0:
+            raise RuntimeError("no choices in response")
+            break
+
+        print("Logs from your program will appear here!", file=sys.stderr)
+
+        assistant_msg = {
+            "role": "assistant",
+            "content": message.content,
+        }
+        tool_calls = chat.choices[0].message.tool_calls
+
+        if tool_calls:
+            assistant_msg["tool_calls"] = [
+                {
+                    "id": tc.id,
+                    "type": tc.type,
+                    "function": {
+                        "name": tc.function.name,
+                        "arguments": tc.function.arguments,
+                    },
+                }
+                for tc in tool_calls
+            ]
+
+            history.append(assistant_msg)
+            for tool_call in tool_calls:
+                name = tool_call.function.name
+                arguments = tool_call.function.arguments
+                id = tool_call.id
+                result = execute_tool(name, arguments)
+                history.append({"role": "tool", "tool_call_id": id, "content": result})
+        else:
+            print(message.content)
+            break
 
 
 if __name__ == "__main__":
