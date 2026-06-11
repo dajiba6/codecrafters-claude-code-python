@@ -19,10 +19,13 @@ def main():
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
     history = [{"role": "user", "content": args.p}]
+    model = "anthropic/claude-haiku-4.5"
+
+    ################################
 
     def call_llm(history: list):
         return client.chat.completions.create(
-            model="glm-5",
+            model=model,
             messages=history,
             tools=describe_tools(),
         )
