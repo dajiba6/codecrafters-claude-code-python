@@ -49,7 +49,14 @@ def main():
     print("Logs from your program will appear here!", file=sys.stderr)
 
     # TODO: Uncomment the following line to pass the first stage
-    print(chat.choices[0].message.content)
+    tool_call = chat.choices[0].message.tool_calls
+    if len(tool_call) != 0:
+        name = tool_call[0].function.name
+        arguments = json.loads(tool_call[0].function.arguments)
+
+    if name == "Read":
+        with open(arguments["file_path"]) as f:
+            print(f.read())
 
 
 if __name__ == "__main__":
