@@ -22,42 +22,77 @@ def main():
 
     def call_llm(history: list):
         return client.chat.completions.create(
-            model="anthropic/claude-haiku-4.5",
+            model="glm-5",
             messages=history,
-            tools=[
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "Read",
-                        "description": "Read and return the contents of a file",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "file_path": {
-                                    "type": "string",
-                                    "description": "The path to the file to read",
-                                }
-                            },
-                            "required": ["file_path"],
-                        },
-                    },
-                }
-            ],
+            tools=describe_tools(),
         )
 
     def read_tool(args: dict):
+        print("[tool] reading.", file=sys.stderr)
         with open(args["file_path"]) as f:
             return f.read()
 
+    def write_tool(args: dict):
+        print("[tool] writing.", file=sys.stderr)
+        with open(args["file_path"], "w") as f:
+            f.write(args["content"])
+        return "[tool] write done."
+
     TOOLS = {
-        "Read": read_tool,
+        "Read": {
+            "description": "Read and return the contents of a file",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path to the file to read",
+                    }
+                },
+                "required": ["file_path"],
+            },
+            "execute": read_tool,
+        },
+        "Write": {
+            "description": "Write content to a file",
+            "parameters": {
+                "type": "object",
+                "required": ["file_path", "content"],
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path of the file to write to",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The content to write to the file",
+                    },
+                },
+            },
+            "execute": write_tool,
+        },
     }
+
+    def describe_tools():
+        return [
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": spec["description"],
+                    "parameters": spec["parameters"],
+                },
+            }
+            for name, spec in TOOLS.items()
+        ]
 
     def execute_tool(tool, args):
         fn = TOOLS.get(tool)
         if fn is None:
             return "Error: unknow tool!"
-        return fn(json.loads(args))
+        return fn["execute"](json.loads(args))
+
+    history = [{"role": "user", "content": content}]
 
     while True:
         chat = call_llm(history)
